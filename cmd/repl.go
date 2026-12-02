@@ -255,8 +255,7 @@ type replHistory struct {
 }
 
 func (h *replHistory) Add(entry string) {
-	entry = strings.TrimSpace(entry)
-	if entry == "" || (len(h.lines) > 0 && h.lines[len(h.lines)-1] == entry) {
+	if strings.TrimSpace(entry) == "" || (len(h.lines) > 0 && h.lines[len(h.lines)-1] == entry) {
 		return
 	}
 	h.lines = append(h.lines, entry)

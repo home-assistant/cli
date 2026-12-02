@@ -343,14 +343,14 @@ func TestReplLoop(t *testing.T) {
 
 func TestReplHistory(t *testing.T) {
 	h := &replHistory{}
-	for _, line := range []string{"core info", "", "  ", "host info", "host info", "core info"} {
+	for _, line := range []string{"core info", "", "  ", "host info", "host info", "core info", `backups new --name foo\ `} {
 		h.Add(line)
 	}
 	got := make([]string, 0, h.Len())
 	for i := range h.Len() {
 		got = append(got, h.At(i))
 	}
-	want := []string{"core info", "host info", "core info"}
+	want := []string{`backups new --name foo\ `, "core info", "host info", "core info"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}
