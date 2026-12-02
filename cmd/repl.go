@@ -210,9 +210,14 @@ func (k *keyReader) Read(p []byte) (int, error) {
 
 // waitInterrupt waits for done to be closed and reports if Ctrl+C was
 // pressed before that. The keys read meanwhile are kept for Read, including
-// the Ctrl+C. Call it only while term.Terminal waits for a callback, as its
-// next Read has to pick up the read left under way.
+// the Ctrl+C. Reading stops at the end of the line, because the input after
+// it belongs to the command. Call it only while term.Terminal waits for a
+// callback, as its next Read has to pick up the read left under way.
 func (k *keyReader) waitInterrupt(done <-chan struct{}) bool {
+	if slices.ContainsFunc(k.backlog, keyRead.endsLine) {
+		<-done
+		return false
+	}
 	for {
 		select {
 		case <-done:
@@ -220,7 +225,7 @@ func (k *keyReader) waitInterrupt(done <-chan struct{}) bool {
 		case read := <-k.next():
 			k.pending = nil
 			k.backlog = append(k.backlog, read)
-			if read.err != nil {
+			if read.endsLine() {
 				<-done
 				return false
 			}
@@ -229,6 +234,11 @@ func (k *keyReader) waitInterrupt(done <-chan struct{}) bool {
 			}
 		}
 	}
+}
+
+// endsLine reports if the key submits the line, or if the input has ended
+func (r keyRead) endsLine() bool {
+	return r.err != nil || r.n > 0 && (r.key == '\r' || r.key == '\n')
 }
 
 // replHistory keeps the entered lines for term.Terminal. Unlike the history

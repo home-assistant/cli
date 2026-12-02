@@ -343,27 +343,39 @@ func TestReplHistory(t *testing.T) {
 
 func TestReplLeavesInputToCommand(t *testing.T) {
 	// The input is pasted at once, the second line is meant for the command
-	in := strings.NewReader("auth reset\rsecret\rexit\r")
-	var out bytes.Buffer
-	var runs [][]string
-	r := &repl{
-		in:  in,
-		out: &out,
-		run: func(args []string) {
-			runs = append(runs, args)
-			line := make([]byte, len("secret\r"))
-			if _, err := io.ReadFull(in, line); err != nil || string(line) != "secret\r" {
-				t.Errorf("command read %q, %v", line, err)
+	for name, input := range map[string]string{
+		"typed line":            "auth reset\rsecret\rexit\r",
+		"after slow completion": "auth reset\t\rsecret\rexit\r",
+	} {
+		t.Run(name, func(t *testing.T) {
+			in := strings.NewReader(input)
+			var out bytes.Buffer
+			var runs [][]string
+			r := &repl{
+				in:  in,
+				out: &out,
+				run: func(args []string) {
+					runs = append(runs, args)
+					line := make([]byte, len("secret\r"))
+					if _, err := io.ReadFull(in, line); err != nil || string(line) != "secret\r" {
+						t.Errorf("command read %q, %v", line, err)
+					}
+				},
+				complete: func(context.Context, []string) string {
+					// Leave time to read the keys behind the Tab
+					time.Sleep(20 * time.Millisecond)
+					return ""
+				},
 			}
-		},
-	}
-	if code := r.loop(); code != 0 {
-		t.Errorf("got exit code %d, want 0", code)
-	}
-	if want := [][]string{{"auth", "reset"}}; !reflect.DeepEqual(runs, want) {
-		t.Errorf("ran %q, want %q", runs, want)
-	}
-	if strings.Contains(out.String(), "secret") {
-		t.Errorf("output %q holds the input of the command", out.String())
+			if code := r.loop(); code != 0 {
+				t.Errorf("got exit code %d, want 0", code)
+			}
+			if want := [][]string{{"auth", "reset"}}; !reflect.DeepEqual(runs, want) {
+				t.Errorf("ran %q, want %q", runs, want)
+			}
+			if strings.Contains(out.String(), "secret") {
+				t.Errorf("output %q holds the input of the command", out.String())
+			}
+		})
 	}
 }
