@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	helper "github.com/home-assistant/cli/client"
 	"github.com/spf13/cobra"
@@ -26,6 +27,10 @@ const (
 	replLoginExitCode = 10
 
 	replClearScreen = "\x1b[2J\x1b[H"
+
+	// replCompleteTimeout bounds a completion, as the prompt takes no keys
+	// until it returns
+	replCompleteTimeout = 3 * time.Second
 
 	keyCtrlC = 3
 	keyCtrlD = 4
@@ -90,9 +95,10 @@ empty line resets the prompt to its initial state.`,
 		noBanner, _ := cmd.Flags().GetBool("no-banner")
 
 		r := &repl{
-			in:     os.Stdin,
-			out:    os.Stdout,
-			banner: !noBanner,
+			in:              os.Stdin,
+			out:             os.Stdout,
+			banner:          !noBanner,
+			completeTimeout: replCompleteTimeout,
 			run: func(args []string) {
 				c := selfCommand(context.Background(), args)
 				c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
@@ -146,7 +152,8 @@ type repl struct {
 	run func(args []string)
 	// complete returns the output of the cobra completion request for args.
 	// It must return early when ctx is cancelled.
-	complete func(ctx context.Context, args []string) string
+	complete        func(ctx context.Context, args []string) string
+	completeTimeout time.Duration
 	// raw puts the terminal into raw mode and returns the way back
 	raw func() (restore func(), err error)
 	// size returns the width and height of the terminal
@@ -161,91 +168,18 @@ type keyReader struct {
 	// key is the last key read, if it was Ctrl+C or Ctrl+D. term.Terminal
 	// reports both as io.EOF, the same as the end of the input.
 	key byte
-	// pending delivers the result of a read which is under way
-	pending chan keyRead
-	// backlog holds the keys read by waitInterrupt
-	backlog []keyRead
-}
-
-type keyRead struct {
-	key byte
-	n   int
-	err error
-}
-
-// next starts reading a key, unless a read is under way already
-func (k *keyReader) next() <-chan keyRead {
-	if k.pending == nil {
-		pending := make(chan keyRead, 1)
-		go func() {
-			var buf [1]byte
-			n, err := k.in.Read(buf[:])
-			pending <- keyRead{buf[0], n, err}
-		}()
-		k.pending = pending
-	}
-	return k.pending
 }
 
 func (k *keyReader) Read(p []byte) (int, error) {
 	if len(p) == 0 {
 		return 0, nil
 	}
-	var read keyRead
-	if len(k.backlog) > 0 {
-		read, k.backlog = k.backlog[0], k.backlog[1:]
-	} else {
-		read = <-k.next()
-		k.pending = nil
-	}
+	n, err := k.in.Read(p[:1])
 	k.key = 0
-	if read.n > 0 {
-		p[0] = read.key
-		if read.key == keyCtrlC || read.key == keyCtrlD {
-			k.key = read.key
-		}
+	if n > 0 && (p[0] == keyCtrlC || p[0] == keyCtrlD) {
+		k.key = p[0]
 	}
-	return read.n, read.err
-}
-
-// waitInterrupt waits for done to be closed and reports if Ctrl+C was
-// pressed before that. The keys read meanwhile are kept for Read, including
-// the Ctrl+C. Reading stops at the end of the line, because the input after
-// it belongs to the command. Call it only while term.Terminal waits for a
-// callback, as its next Read has to pick up the read left under way.
-func (k *keyReader) waitInterrupt(done <-chan struct{}) bool {
-	if slices.ContainsFunc(k.backlog, keyRead.interrupts) {
-		return true
-	}
-	if slices.ContainsFunc(k.backlog, keyRead.endsLine) {
-		<-done
-		return false
-	}
-	for {
-		select {
-		case <-done:
-			return false
-		case read := <-k.next():
-			k.pending = nil
-			k.backlog = append(k.backlog, read)
-			if read.endsLine() {
-				<-done
-				return false
-			}
-			if read.interrupts() {
-				return true
-			}
-		}
-	}
-}
-
-func (r keyRead) interrupts() bool {
-	return r.n > 0 && r.key == keyCtrlC
-}
-
-// endsLine reports if the key submits the line, or if the input has ended
-func (r keyRead) endsLine() bool {
-	return r.err != nil || r.n > 0 && (r.key == '\r' || r.key == '\n')
+	return n, err
 }
 
 // replHistory keeps the entered lines for term.Terminal. Unlike the history
@@ -290,21 +224,9 @@ func (r *repl) loop() int {
 			if key != '\t' {
 				return "", 0, false
 			}
-			// A completion asking Supervisor can take long, let Ctrl+C end it
-			ctx, cancel := context.WithCancel(context.Background())
+			ctx, cancel := context.WithTimeout(context.Background(), r.completeTimeout)
 			defer cancel()
-			var newLine, list string
-			var newPos int
-			done := make(chan struct{})
-			go func() {
-				defer close(done)
-				newLine, newPos, list = r.completeLine(ctx, line, pos)
-			}()
-			if keys.waitInterrupt(done) {
-				cancel()
-				<-done
-				return line, pos, true
-			}
+			newLine, newPos, list := r.completeLine(ctx, line, pos)
 			if list != "" {
 				// Keep the completed line above the candidates
 				_, _ = t.Write([]byte(replPrompt + line + "\n" + list))

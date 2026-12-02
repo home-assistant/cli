@@ -286,21 +286,9 @@ func TestReplLoop(t *testing.T) {
 			wantRuns: [][]string{{"core", "info"}},
 		},
 		{
-			name:     "Ctrl+C ends a completion which hangs",
-			input:    "hang\t\x03core info\rexit\r",
-			wantRuns: [][]string{{"core", "info"}},
-			wantOut:  "^C",
-		},
-		{
-			name:     "Ctrl+C typed during a completion ends the next one",
-			input:    "hang\t\t\x03core info\rexit\r",
-			wantRuns: [][]string{{"core", "info"}},
-			wantOut:  "^C",
-		},
-		{
-			name:     "keys typed during a completion are kept",
-			input:    "slow\tcore info\rexit\r",
-			wantRuns: [][]string{{"slow", "core", "info"}},
+			name:     "a completion which hangs times out",
+			input:    "hang\t core info\rexit\r",
+			wantRuns: [][]string{{"hang", "core", "info"}},
 		},
 	}
 	for _, tt := range tests {
@@ -309,19 +297,16 @@ func TestReplLoop(t *testing.T) {
 			var runs [][]string
 			in := strings.NewReader(tt.input)
 			r := &repl{
-				in:     in,
-				out:    &out,
-				banner: tt.banner,
-				run:    func(args []string) { runs = append(runs, args) },
+				in:              in,
+				out:             &out,
+				banner:          tt.banner,
+				run:             func(args []string) { runs = append(runs, args) },
+				completeTimeout: 10 * time.Millisecond,
 				complete: func(ctx context.Context, args []string) string {
 					switch {
 					case args[0] == "hang":
 						<-ctx.Done()
 						return ""
-					case args[0] == "slow":
-						// Leave time to read the keys behind the Tab
-						time.Sleep(20 * time.Millisecond)
-						return "slow\tSlow\n:4\n"
 					case len(args) == 1:
 						return "core\tCore\n:4\n"
 					}
