@@ -409,7 +409,7 @@ func (r *repl) completeLine(ctx context.Context, line string, pos int) (newLine 
 	}
 
 	candidates, noSpace := parseCompletions(r.complete(ctx, words))
-	if len(words) == 1 {
+	if len(words) == 1 && !strings.HasPrefix(words[0], "-") {
 		candidates = append(candidates, replBuiltins...)
 	}
 

@@ -174,6 +174,15 @@ func TestCompleteLine(t *testing.T) {
 			wantPos:  10,
 		},
 		{
+			name:     "builtins are not offered for flag values",
+			line:     "--log-level=e",
+			pos:      13,
+			output:   "DEBUG\nINFO\nWARN\nERROR\n:4\n",
+			wantArgs: []string{"--log-level=e"},
+			wantLine: "--log-level=e",
+			wantPos:  13,
+		},
+		{
 			name:     "no match",
 			line:     "core x",
 			pos:      6,
