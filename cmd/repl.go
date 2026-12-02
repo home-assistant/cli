@@ -214,6 +214,9 @@ func (k *keyReader) Read(p []byte) (int, error) {
 // it belongs to the command. Call it only while term.Terminal waits for a
 // callback, as its next Read has to pick up the read left under way.
 func (k *keyReader) waitInterrupt(done <-chan struct{}) bool {
+	if slices.ContainsFunc(k.backlog, keyRead.interrupts) {
+		return true
+	}
 	if slices.ContainsFunc(k.backlog, keyRead.endsLine) {
 		<-done
 		return false
@@ -229,11 +232,15 @@ func (k *keyReader) waitInterrupt(done <-chan struct{}) bool {
 				<-done
 				return false
 			}
-			if read.n > 0 && read.key == keyCtrlC {
+			if read.interrupts() {
 				return true
 			}
 		}
 	}
+}
+
+func (r keyRead) interrupts() bool {
+	return r.n > 0 && r.key == keyCtrlC
 }
 
 // endsLine reports if the key submits the line, or if the input has ended

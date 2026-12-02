@@ -283,6 +283,12 @@ func TestReplLoop(t *testing.T) {
 			wantOut:  "^C",
 		},
 		{
+			name:     "Ctrl+C typed during a completion ends the next one",
+			input:    "hang\t\t\x03core info\rexit\r",
+			wantRuns: [][]string{{"core", "info"}},
+			wantOut:  "^C",
+		},
+		{
 			name:     "keys typed during a completion are kept",
 			input:    "slow\tcore info\rexit\r",
 			wantRuns: [][]string{{"slow", "core", "info"}},
