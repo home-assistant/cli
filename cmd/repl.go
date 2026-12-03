@@ -28,6 +28,10 @@ const (
 
 	replClearScreen = "\x1b[2J\x1b[H"
 
+	// replEnv marks the commands run from the REPL, so they leave out the
+	// repl command itself
+	replEnv = "HA_CLI_REPL"
+
 	// replCompleteTimeout bounds a completion, as the prompt takes no keys
 	// until it returns
 	replCompleteTimeout = 3 * time.Second
@@ -89,7 +93,9 @@ empty line resets the prompt to its initial state.`,
 
 		// The arguments of the command come from the user of the prompt
 		selfCommand := func(ctx context.Context, args []string) *exec.Cmd {
-			return exec.CommandContext(ctx, self, append(slices.Clip(globalArgs), args...)...) //nolint:gosec
+			c := exec.CommandContext(ctx, self, append(slices.Clip(globalArgs), args...)...) //nolint:gosec
+			c.Env = append(os.Environ(), replEnv+"=1")
+			return c
 		}
 
 		noBanner, _ := cmd.Flags().GetBool("no-banner")
@@ -139,7 +145,9 @@ func init() {
 	replCmd.Flags().Lookup("no-banner").NoOptDefVal = "true"
 	replCmd.RegisterFlagCompletionFunc("no-banner", boolCompletions)
 
-	rootCmd.AddCommand(replCmd)
+	if os.Getenv(replEnv) == "" {
+		rootCmd.AddCommand(replCmd)
+	}
 }
 
 // repl is the interactive prompt. The terminal specifics are behind function
