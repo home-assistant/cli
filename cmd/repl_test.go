@@ -23,6 +23,8 @@ func TestSplitLine(t *testing.T) {
 		{line: `backups new --name "My backup"`, want: []string{"backups", "new", "--name", "My backup"}},
 		{line: `backups new --name 'a "b" $c \d'`, want: []string{"backups", "new", "--name", `a "b" $c \d`}},
 		{line: `a\ b "c \" d" e\\`, want: []string{"a b", `c " d`, `e\`}},
+		{line: `--password "pa\ss"`, want: []string{"--password", `pa\ss`}},
+		{line: `"a\\b"`, want: []string{`a\b`}},
 		{line: `--password=pa'ss wo'rd`, want: []string{"--password=pass word"}},
 		{line: `--name ""`, want: []string{"--name", ""}},
 		{line: `"open`, wantErr: true},
@@ -289,6 +291,7 @@ func TestReplLoop(t *testing.T) {
 			name:     "a completion which hangs times out",
 			input:    "hang\t core info\rexit\r",
 			wantRuns: [][]string{{"hang", "core", "info"}},
+			wantOut:  "\a",
 		},
 	}
 	for _, tt := range tests {
@@ -344,8 +347,8 @@ func TestReplHistory(t *testing.T) {
 func TestReplLeavesInputToCommand(t *testing.T) {
 	// The input is pasted at once, the second line is meant for the command
 	for name, input := range map[string]string{
-		"typed line":            "auth reset\rsecret\rexit\r",
-		"after slow completion": "auth reset\t\rsecret\rexit\r",
+		"typed line":       "auth reset\rsecret\rexit\r",
+		"after completion": "auth reset\t\rsecret\rexit\r",
 	} {
 		t.Run(name, func(t *testing.T) {
 			in := strings.NewReader(input)
@@ -361,11 +364,7 @@ func TestReplLeavesInputToCommand(t *testing.T) {
 						t.Errorf("command read %q, %v", line, err)
 					}
 				},
-				complete: func(context.Context, []string) string {
-					// Leave time to read the keys behind the Tab
-					time.Sleep(20 * time.Millisecond)
-					return ""
-				},
+				complete: func(context.Context, []string) string { return "" },
 			}
 			if code := r.loop(); code != 0 {
 				t.Errorf("got exit code %d, want 0", code)

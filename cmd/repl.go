@@ -227,6 +227,10 @@ func (r *repl) loop() int {
 			ctx, cancel := context.WithTimeout(context.Background(), r.completeTimeout)
 			defer cancel()
 			newLine, newPos, list := r.completeLine(ctx, line, pos)
+			if ctx.Err() != nil {
+				// Ring the bell as the completion timed out
+				fmt.Fprint(r.out, "\a")
+			}
 			if list != "" {
 				// Keep the completed line above the candidates
 				_, _ = t.Write([]byte(replPrompt + line + "\n" + list))
@@ -415,6 +419,10 @@ func splitLine(line string) ([]string, error) {
 	for _, c := range line {
 		switch {
 		case escaped:
+			// Inside double quotes a backslash only quotes " and \
+			if quote == '"' && c != '"' && c != '\\' {
+				arg.WriteRune('\\')
+			}
 			arg.WriteRune(c)
 			escaped = false
 		case c == '\\' && quote != '\'':
