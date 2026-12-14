@@ -31,7 +31,11 @@ or snapshot taken by external software. Caller should call thaw when done.`,
 			options["timeout"] = timeout
 		}
 
-		resp, err := helper.GenericJSONPost(section, command, options)
+		// Freezing waits for Home Assistant Core and all running apps to
+		// prepare for the backup, which can take a while.
+		ProgressSpinner.Start()
+		resp, err := helper.GenericJSONPostTimeout(section, command, options, helper.ContainerOperationTimeout)
+		ProgressSpinner.Stop()
 		if err != nil {
 			helper.PrintError(err)
 			ExitWithError = true
