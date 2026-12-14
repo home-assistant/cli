@@ -24,7 +24,11 @@ has completed.`,
 		section := "backups"
 		command := "thaw"
 
-		resp, err := helper.GenericJSONPost(section, command, nil)
+		// Thawing waits for apps stopped for the backup to start again,
+		// which can take a while.
+		ProgressSpinner.Start()
+		resp, err := helper.GenericJSONPostTimeout(section, command, nil, helper.ContainerOperationTimeout)
+		ProgressSpinner.Stop()
 		if err != nil {
 			helper.PrintError(err)
 			ExitWithError = true
