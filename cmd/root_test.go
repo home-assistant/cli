@@ -1,6 +1,11 @@
 package cmd
 
-import "testing"
+import (
+	"bytes"
+	"testing"
+
+	helper "github.com/home-assistant/cli/client"
+)
 
 func TestDefaultEndpoint(t *testing.T) {
 	tests := []struct {
@@ -18,5 +23,22 @@ func TestDefaultEndpoint(t *testing.T) {
 				t.Errorf("got %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestVersionFlag(t *testing.T) {
+	var out bytes.Buffer
+	rootCmd.SetOut(&out)
+	rootCmd.SetArgs([]string{"--version"})
+	t.Cleanup(func() {
+		rootCmd.SetOut(nil)
+		rootCmd.SetArgs(nil)
+	})
+
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := out.String(), rootCmd.Name()+" version "+helper.CLIVersion()+"\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }

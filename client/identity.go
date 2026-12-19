@@ -8,12 +8,12 @@ var Version = ""
 
 // userAgent returns the User-Agent sent with every Supervisor API request.
 func userAgent() string {
-	return "HomeAssistantCLI/" + version()
+	return "HomeAssistantCLI/" + CLIVersion()
 }
 
-// version returns the CLI version, falling back to the module version Go
+// CLIVersion returns the CLI version, falling back to the module version Go
 // records at build time, and to "dev" when that is unknown too.
-func version() string {
+func CLIVersion() string {
 	if Version != "" {
 		return Version
 	}

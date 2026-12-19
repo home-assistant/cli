@@ -39,6 +39,7 @@ var rootCmd = &cobra.Command{
 	Long: `
 The Home Assistant CLI is a small and simple command line utility that allows
 you to control and configure different aspects of Home Assistant`,
+	Version: helper.CLIVersion(),
 	PersistentPreRun: func(cmd *cobra.Command, args []string) {
 		// set loglevel if possible
 		var level slog.Level
