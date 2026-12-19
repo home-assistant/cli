@@ -90,8 +90,8 @@ func init() {
 
 	networkUpdateCmd.Flags().String("wifi-mode", "", "Wifi mode: infrastructure, adhoc, mesh or ap")
 	networkUpdateCmd.Flags().String("wifi-ssid", "", "SSID for wifi connection")
-	networkUpdateCmd.Flags().String("wifi-auth", "", "Used authentication: open, wep, wpa-psk")
-	networkUpdateCmd.Flags().String("wifi-psk", "", "Shared authentication key for wep or wpa")
+	networkUpdateCmd.Flags().String("wifi-auth", "", "Used authentication: open, wep, wpa-psk, sae (WPA3)")
+	networkUpdateCmd.Flags().String("wifi-psk", "", "Shared authentication key for wep, wpa-psk or sae")
 
 	networkUpdateCmd.Flags().BoolP("disabled", "e", false, "Disable interface")
 
@@ -117,7 +117,7 @@ func init() {
 	})
 	networkUpdateCmd.RegisterFlagCompletionFunc("wifi-ssid", cobra.NoFileCompletions)
 	networkUpdateCmd.RegisterFlagCompletionFunc("wifi-auth", func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
-		return []string{"open", "wep", "wpa-psk"}, cobra.ShellCompDirectiveNoFileComp
+		return []string{"open", "wep", "wpa-psk", "sae"}, cobra.ShellCompDirectiveNoFileComp
 	})
 	networkUpdateCmd.RegisterFlagCompletionFunc("wifi-psk", cobra.NoFileCompletions)
 
